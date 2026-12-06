@@ -324,6 +324,23 @@ function Set-CheckPicture {
     }
 }
 
+function Read-AdvancedCameraBoxes {
+    <#
+    .SYNOPSIS
+        Checks the Advanced "Port" and "Path" boxes and returns the cleaned-up values.
+    .DESCRIPTION
+        Shared by the main window and the setup wizard so both treat these boxes the same way.
+        Returns Ok = $false with a plain-language Message when the port is not a number from
+        1 to 65535; otherwise returns the port and the path (always starting with "/").
+    #>
+    param([string]$PortText, [string]$PathText)
+    $port = ConvertTo-CameraPort -Text $PortText
+    if (-not $port) {
+        return [pscustomobject]@{ Ok = $false; Port = 0; Path = ''; Message = 'The port must be a number from 1 to 65535 (most cameras use 554). Check the Advanced settings.' }
+    }
+    return [pscustomobject]@{ Ok = $true; Port = $port; Path = (ConvertTo-CameraPath -Text $PathText); Message = '' }
+}
+
 function Invoke-CheckCamera {
     <#
     .SYNOPSIS
@@ -339,8 +356,17 @@ function Invoke-CheckCamera {
         $typedHost = ConvertTo-CameraHost -Text $ui.AddressBox.Text
         if ($typedHost) {
             $app.Settings.CameraHost = $typedHost
-            Save-Settings -Path $app.SettingsPath -Settings $app.Settings
         }
+        $adv = Read-AdvancedCameraBoxes -PortText $ui.PortBox.Text -PathText $ui.PathBox.Text
+        if (-not $adv.Ok) {
+            $ui.AdvancedPanel.Visible = $true
+            $app.Message = $adv.Message
+            return
+        }
+        $app.Settings.CameraPort = $adv.Port
+        $app.Settings.CameraPath = $adv.Path
+        $ui.PathBox.Text = $adv.Path
+        Save-Settings -Path $app.SettingsPath -Settings $app.Settings
     }
     if (-not $app.Settings.CameraHost) {
         $app.ShowAddress = $true
@@ -364,6 +390,8 @@ function Invoke-CheckCamera {
         $app.CameraChecked = $false
         $app.ShowAddress = $true
         $ui.AddressBox.Text = "$($app.Settings.CameraHost)"
+        $ui.PortBox.Text = "$($app.Settings.CameraPort)"
+        $ui.PathBox.Text = "$($app.Settings.CameraPath)"
         $app.Message = $r.Message
         $app.Info = ''
         Set-CheckPicture -Path ''
@@ -519,10 +547,23 @@ function Show-MainWindow {
     $ui.Warnings = New-UiControl -Type Label -X 20 -Y 262 -W 484 -H 40 -Props @{ ForeColor = (ConvertTo-UiColor '#EF6C00') }
 
     # Address box: only visible after a failed check (see Update-MainWindow).
-    $ui.AddressPanel = New-UiControl -Type Panel -X 20 -Y 306 -W 484 -H 62 -Props @{ Visible = $false }
+    # The Advanced button reveals the stream port and path, for cameras other than the VM33.
+    # It is hidden by default so a volunteer never sees technical settings.
+    $ui.AddressPanel = New-UiControl -Type Panel -X 20 -Y 306 -W 484 -H 130 -Props @{ Visible = $false }
     $ui.AddressPanel.Controls.Add((New-UiControl -Type Label -Text 'Camera address (IP):' -X 0 -Y 4 -W 484 -H 24))
     $ui.AddressBox = New-UiControl -Type TextBox -X 0 -Y 30 -W 300 -H 28
-    $ui.AddressPanel.Controls.Add($ui.AddressBox)
+    $ui.AdvancedButton = New-UiControl -Type Button -Text 'Advanced...' -X 310 -Y 28 -W 174 -H 32
+    $ui.AdvancedPanel = New-UiControl -Type Panel -X 0 -Y 66 -W 484 -H 62 -Props @{ Visible = $false }
+    $ui.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'Port:' -X 0 -Y 4 -W 60 -H 24))
+    $ui.PortBox = New-UiControl -Type TextBox -X 60 -Y 0 -W 90 -H 28
+    $ui.AdvancedPanel.Controls.Add($ui.PortBox)
+    $ui.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'Path:' -X 170 -Y 4 -W 60 -H 24))
+    $ui.PathBox = New-UiControl -Type TextBox -X 230 -Y 0 -W 254 -H 28
+    $ui.AdvancedPanel.Controls.Add($ui.PathBox)
+    $ui.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'The VM33 uses port 554 and path /live/mainstream.' -X 0 -Y 34 -W 484 -H 24))
+    foreach ($c in $ui.AddressBox, $ui.AdvancedButton, $ui.AdvancedPanel) { $ui.AddressPanel.Controls.Add($c) }
+    $ui.PortBox.Text = "$($script:App.Settings.CameraPort)"
+    $ui.PathBox.Text = "$($script:App.Settings.CameraPath)"
 
     $ui.Picture = New-UiControl -Type PictureBox -X 20 -Y 372 -W 288 -H 162 -Props @{
         SizeMode = 'Zoom'; BorderStyle = 'FixedSingle'; Visible = $false }
@@ -554,6 +595,11 @@ function Show-MainWindow {
                 'Stop'  { Invoke-StopRecording }
             }
             Update-MainWindow
+        }
+    })
+    $ui.AdvancedButton.Add_Click({
+        Invoke-UiAction -What 'show advanced settings' -Action {
+            $script:UI.AdvancedPanel.Visible = -not $script:UI.AdvancedPanel.Visible
         }
     })
     # "Setup..." re-opens the wizard (for example when the camera's IP changed). The old camera
@@ -625,7 +671,7 @@ function Select-WizardPage {
     if ($Index -eq 2 -and -not $w.SavePath) { $w.Next.Enabled = $false }
     if ($Index -eq 4) {
         $split = if ([int]$w.Settings.SplitMinutes -eq 0) { 'one file for the whole recording' } else { "a new file every $($w.Settings.SplitMinutes) minutes" }
-        $w.Summary.Text = "Camera address: $($w.Settings.CameraHost)`r`nSave to: $($w.SavePath)`r`nSplitting: $split`r`n`r`nClick Finish to save these choices."
+        $w.Summary.Text = "Camera address: $($w.Settings.CameraHost) (port $($w.Settings.CameraPort), $($w.Settings.CameraPath))`r`nSave to: $($w.SavePath)`r`nSplitting: $split`r`n`r`nClick Finish to save these choices."
     }
 }
 
@@ -698,8 +744,19 @@ function Show-SetupWizard {
     $w.UserBox = New-UiControl -Type TextBox -Text "$($settings.Username)" -X 0 -Y 98 -W 240 -H 28
     $w.PassBox = New-UiControl -Type TextBox -X 250 -Y 98 -W 240 -H 28 -Props @{ UseSystemPasswordChar = $true }
     $w.CheckButton = New-UiControl -Type Button -Text 'Check camera' -X 0 -Y 150 -W 220 -H 44
+    # Advanced settings (stream port and path) stay hidden: the VM33 defaults are right for the
+    # camera PulpitCam is tested with. Other RTSP cameras may need different values.
+    $w.AdvancedButton = New-UiControl -Type Button -Text 'Advanced settings...' -X 230 -Y 150 -W 220 -H 44
+    $w.AdvancedPanel = New-UiControl -Type Panel -X 0 -Y 204 -W 530 -H 90 -Props @{ Visible = $false }
+    $w.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'Port:' -X 0 -Y 4 -W 60 -H 26))
+    $w.PortBox = New-UiControl -Type TextBox -Text "$($settings.CameraPort)" -X 60 -Y 0 -W 90 -H 28
+    $w.AdvancedPanel.Controls.Add($w.PortBox)
+    $w.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'Path:' -X 180 -Y 4 -W 60 -H 26))
+    $w.PathBox = New-UiControl -Type TextBox -Text "$($settings.CameraPath)" -X 240 -Y 0 -W 290 -H 28
+    $w.AdvancedPanel.Controls.Add($w.PathBox)
+    $w.AdvancedPanel.Controls.Add((New-UiControl -Type Label -Text 'The VM33 uses port 554 and path /live/mainstream. Other cameras: see the camera manual for its RTSP address.' -X 0 -Y 34 -W 530 -H 52 -Props @{ AutoSize = $false }))
     $w.CheckResult = New-UiControl -Type Label -X 0 -Y 204 -W 530 -H 120 -Props @{ AutoSize = $false }
-    foreach ($c in $w.UserBox, $w.PassBox, $w.CheckButton, $w.CheckResult) { $p.Controls.Add($c) }
+    foreach ($c in $w.UserBox, $w.PassBox, $w.CheckButton, $w.AdvancedButton, $w.AdvancedPanel, $w.CheckResult) { $p.Controls.Add($c) }
 
     # --- page 3: save location -----------------------------------------------------------
     # One radio button per cloud folder found on this PC, plus "this PC only" and "choose a
@@ -761,12 +818,16 @@ function Show-SetupWizard {
         if (-not $typedHost) { $wz.CheckResult.Text = 'Please type the camera address first.'; return }
         $wz.Settings.CameraHost = $typedHost
         $wz.Settings.Username = $wz.UserBox.Text.Trim()
+        if (-not (Set-WizardAdvanced)) { return }
         # A blank password box keeps the saved one; a typed one replaces it (encrypted by Windows DPAPI).
         if ($wz.PassBox.Text) { $wz.Settings.PasswordProtected = Protect-Secret -Plain $wz.PassBox.Text }
         if (-not $wz.Settings.Username) { $wz.Settings.PasswordProtected = '' }
         $wz.CheckResult.Text = 'Checking...'
         $r = Test-CameraFromSettings -Settings $wz.Settings -FfmpegPath $wz.FfmpegPath
         $wz.CheckResult.Text = if ($r.Ok) { "Camera is working.`r`n$(Format-StreamInfo -Result $r)" } else { $r.Message }
+    } })
+    $w.AdvancedButton.Add_Click({ Invoke-UiAction -What 'show advanced settings' -Action {
+        Show-WizardAdvanced -Show (-not $script:Wiz.AdvancedPanel.Visible)
     } })
     foreach ($rb in $w.SaveRadios) {
         $rb.Add_CheckedChanged({
@@ -799,7 +860,9 @@ function Show-SetupWizard {
             if ($ans -ne 'Yes') { return }
             $typedHost = ConvertTo-CameraHost -Text $wz.HostBox.Text
             if ($typedHost) { $wz.Settings.CameraHost = $typedHost }
+            [void](Set-WizardAdvanced)
         }
+        elseif ($wz.Index -eq 1 -and -not (Set-WizardAdvanced)) { return }   # keep any port/path edited after the check
         if ($wz.Index -eq 4) {
             if (Complete-Wizard) { $wz.Result = $true; $wz.Form.Close() }
             return
@@ -813,6 +876,42 @@ function Show-SetupWizard {
     Select-WizardPage -Index 0
     [void]$w.Form.ShowDialog()
     return [bool]$w.Result
+}
+
+function Show-WizardAdvanced {
+    <#
+    .SYNOPSIS
+        Shows or hides the Advanced (port and path) boxes on the wizard's camera page.
+    .DESCRIPTION
+        The check result text sits in the same place as the Advanced boxes, so it moves down
+        while they are showing and back up when they are hidden.
+    #>
+    param([bool]$Show)
+    $w = $script:Wiz
+    $w.AdvancedPanel.Visible = $Show
+    $w.CheckResult.Location = New-Object System.Drawing.Point(0, $(if ($Show) { 300 } else { 204 }))
+    $w.CheckResult.Size = New-Object System.Drawing.Size(530, $(if ($Show) { 40 } else { 120 }))
+}
+
+function Set-WizardAdvanced {
+    <#
+    .SYNOPSIS
+        Copies the Advanced port and path boxes into the wizard's settings; $false if the port is invalid.
+    .DESCRIPTION
+        On an invalid port the Advanced boxes are shown and the problem is written where the
+        camera check result goes, so the person sees exactly which box to fix.
+    #>
+    $w = $script:Wiz
+    $adv = Read-AdvancedCameraBoxes -PortText $w.PortBox.Text -PathText $w.PathBox.Text
+    if (-not $adv.Ok) {
+        Show-WizardAdvanced -Show $true
+        $w.CheckResult.Text = $adv.Message
+        return $false
+    }
+    $w.Settings.CameraPort = $adv.Port
+    $w.Settings.CameraPath = $adv.Path
+    $w.PathBox.Text = $adv.Path
+    return $true
 }
 
 function Update-WizardFfmpegPage {

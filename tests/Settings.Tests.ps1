@@ -63,6 +63,31 @@ Describe 'ConvertTo-CameraHost' {
     }
 }
 
+Describe 'ConvertTo-CameraPort' {
+    It 'accepts whole numbers from 1 to 65535, ignoring spaces' {
+        ConvertTo-CameraPort ' 554 ' | Should -Be 554
+        ConvertTo-CameraPort '1' | Should -Be 1
+        ConvertTo-CameraPort '65535' | Should -Be 65535
+    }
+    It 'returns $null for anything that is not a usable port' {
+        foreach ($bad in '', 'abc', '0', '65536', '-1', '5.5', '554x', '123456') {
+            ConvertTo-CameraPort $bad | Should -BeNullOrEmpty
+        }
+    }
+}
+
+Describe 'ConvertTo-CameraPath' {
+    It 'always gives a path that starts with one slash' {
+        ConvertTo-CameraPath 'live/ch0' | Should -Be '/live/ch0'
+        ConvertTo-CameraPath '  /live/ch0 ' | Should -Be '/live/ch0'
+        ConvertTo-CameraPath '' | Should -Be '/'
+    }
+    It 'keeps only the path when a whole rtsp address was pasted' {
+        ConvertTo-CameraPath 'rtsp://192.168.1.50:554/live/ch0' | Should -Be '/live/ch0'
+        ConvertTo-CameraPath 'rtsp://192.168.1.50' | Should -Be '/'
+    }
+}
+
 Describe 'Get-CameraUrl' {
     It 'builds the plain URL when there are no credentials' {
         $s = Get-DefaultSettings; $s.CameraHost = '192.168.1.50'

@@ -116,6 +116,42 @@ function ConvertTo-CameraHost {
     return $t.Trim()
 }
 
+function ConvertTo-CameraPort {
+    <#
+    .SYNOPSIS
+        Turns what was typed in the "Port" box into a valid port number, or $null if it is not one.
+    .DESCRIPTION
+        Part of the Advanced camera settings. A port must be a whole number from 1 to 65535.
+        Returning $null (instead of guessing) lets the setup window say what is wrong rather
+        than quietly saving a port that could never connect.
+    #>
+    param([string]$Text)
+
+    $t = "$Text".Trim()
+    if ($t -notmatch '^\d{1,5}$') { return $null }
+    $n = [int]$t
+    if ($n -lt 1 -or $n -gt 65535) { return $null }
+    return $n
+}
+
+function ConvertTo-CameraPath {
+    <#
+    .SYNOPSIS
+        Cleans up what was typed in the "Path" box so it always starts with a single "/".
+    .DESCRIPTION
+        Part of the Advanced camera settings. Camera manuals show the stream address in
+        different ways ("live/ch0", "/live/ch0", or a whole rtsp://192.168.1.50:554/live/ch0
+        copied from the manual). This keeps only the path part, so the address built by
+        Get-CameraUrl is never rtsp://host:554live/ch0 or has the scheme in the wrong place.
+    #>
+    param([string]$Text)
+
+    $t = "$Text".Trim()
+    $t = $t -replace '^[A-Za-z][A-Za-z0-9+.-]*://[^/]*', ''   # drop "rtsp://host:port" if a whole address was pasted
+    if (-not $t.StartsWith('/')) { $t = "/$t" }
+    return $t
+}
+
 function Protect-Secret {
     <#
     .SYNOPSIS
@@ -181,4 +217,4 @@ function Get-CameraUrl {
     return "rtsp://$login$($Settings.CameraHost):$($Settings.CameraPort)$path"
 }
 
-Export-ModuleMember -Function Get-DefaultSettings, Get-Settings, Save-Settings, ConvertTo-CameraHost, Protect-Secret, Unprotect-Secret, Get-CameraUrl
+Export-ModuleMember -Function Get-DefaultSettings, Get-Settings, Save-Settings, ConvertTo-CameraHost, ConvertTo-CameraPort, ConvertTo-CameraPath, Protect-Secret, Unprotect-Secret, Get-CameraUrl

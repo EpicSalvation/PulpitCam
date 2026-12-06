@@ -16,6 +16,12 @@ Tick each line; note what you saw if it fails. Logs: `%LOCALAPPDATA%\PulpitCam\l
 - [ ] Every cloud provider installed on the test PC (OneDrive personal/business, Dropbox, Google Drive, iCloud, Box) appears in step 3. *Choose a folder...* works. A folder name with spaces and accents (for example `OneDrive - Primera Iglesia`) works.
 - [ ] Finish creates the `Sermons` folder; reopening the wizard keeps the settings.
 
+## Advanced camera settings (port and path)
+- [ ] Setup wizard, camera step: port and path are hidden. **Advanced settings...** shows them (VM33 defaults 554 and /live/mainstream) and clicking again hides them; the check result text moves out of the way and back.
+- [ ] Type `abc` as the port and click *Check camera*: the Advanced boxes show and a message asks for a port from 1 to 65535. Next with a bad port stays on the camera step.
+- [ ] Type a path without a leading slash (e.g. `live/mainstream`): it is corrected to `/live/mainstream`. The summary page shows the port and path.
+- [ ] Main window, wrong IP: the address box appears with an **Advanced...** button; it shows/hides Port and Path, and a corrected check saves them.
+
 ## Check camera
 - [ ] A still frame appears, and the line under it shows codec, resolution and "with sound". Cover the microphone / use a camera with audio off: it says no sound.
 - [ ] Camera switched off: the check fails with the "cannot reach the camera" style message within about 20 seconds.

@@ -21,8 +21,9 @@ If you try another camera:
 - PulpitCam builds the address `rtsp://[user:password@]<camera IP>:<port><path>`. The defaults
   (port `554`, path `/live/mainstream`) are the VM33's. Other cameras use other paths, so look
   up your camera's RTSP URL in its manual.
-- The port and path are not in the setup window. Edit `CameraPort` and `CameraPath` in
-  `%LOCALAPPDATA%\PulpitCam\settings.json` (see *Where things are*), then use **Check camera**.
+- The port and path are under **Advanced settings...** on the camera step of the setup wizard
+  (and under **Advanced...** next to the address box when a camera check fails). They are
+  hidden until you click, so volunteers never see them. Change them, then use **Check camera**.
 - The video is copied as-is (no re-encoding), so the camera must send a video format that can be
   stored in the output file as it is. Cameras with unusual codecs or audio may need changes to
   the ffmpeg arguments in `src\Recorder.psm1`.
