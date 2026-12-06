@@ -10,6 +10,24 @@ upload by themselves. It is meant to run on cheap, old PCs: it copies the camera
 
 **This document is for the person who sets it up (once).**
 
+## Camera compatibility
+
+PulpitCam is designed and tested with the **NearStream VM33**. In principle it works with **any
+camera that provides an RTSP stream**, but other cameras are **not tested and not guaranteed to
+work without modification**.
+
+If you try another camera:
+
+- PulpitCam builds the address `rtsp://[user:password@]<camera IP>:<port><path>`. The defaults
+  (port `554`, path `/live/mainstream`) are the VM33's. Other cameras use other paths, so look
+  up your camera's RTSP URL in its manual.
+- The port and path are not in the setup window. Edit `CameraPort` and `CameraPath` in
+  `%LOCALAPPDATA%\PulpitCam\settings.json` (see *Where things are*), then use **Check camera**.
+- The video is copied as-is (no re-encoding), so the camera must send a video format that can be
+  stored in the output file as it is. Cameras with unusual codecs or audio may need changes to
+  the ffmpeg arguments in `src\Recorder.psm1`.
+- Please report what you find by opening an issue.
+
 ## Requirements
 
 - Windows 10 or 11 (the built-in Windows PowerShell 5.1 is enough; nothing to install).
@@ -72,3 +90,7 @@ Settings can be changed later with the **Setup...** button.
 - Tests: `pwsh -File tests\Run-Tests.ps1` (uses Pester 5 when installed). The window and the
   Windows-specific parts cannot be tested automatically; use `docs\windows-checklist.md`.
 - Design and plan: `docs\superpowers\specs` and `docs\superpowers\plans`.
+
+## License
+
+[MIT](LICENSE)
