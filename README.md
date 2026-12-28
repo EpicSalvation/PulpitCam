@@ -10,6 +10,10 @@ upload by themselves. It is meant to run on cheap, old PCs: it copies the camera
 
 **This document is for the person who sets it up (once).**
 
+> **Linux:** there is a Linux version in the [`linux/`](linux/README.md) folder. It works the same way;
+> its README covers installing and the few differences. The sections below on the camera and on
+> how recordings are protected apply to both versions.
+
 ## Camera compatibility
 
 PulpitCam is designed and tested with the **NearStream VM33**. In principle it works with **any
@@ -32,6 +36,7 @@ If you try another camera:
 ## Requirements
 
 - Windows 10 or 11 (the built-in Windows PowerShell 5.1 is enough; nothing to install).
+  For Linux, see [`linux/README.md`](linux/README.md).
 - The camera on the same network as the PC, with RTSP turned on (see below).
 - Internet access during setup, to download ffmpeg (the free video tool PulpitCam uses).
 

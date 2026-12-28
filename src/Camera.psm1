@@ -28,7 +28,14 @@ function ConvertTo-CameraReason {
     param([string]$StderrText)
 
     if ($StderrText -match '401|403|Unauthorized|Forbidden') { return 'AuthFailed' }
-    if ($StderrText -match 'timed out|timeout|Timeout') { return 'Timeout' }
+    # Checked BEFORE the timeout test on purpose: ffmpeg's refusal message quotes the URL it tried,
+    # "Connection to tcp://10.0.0.5:554?timeout=0 failed: Connection refused", and that "timeout="
+    # used to be read as a timeout, so a wrong IP or a camera with RTSP switched off got the
+    # "did not answer in time" message instead of "can't reach it, check the IP address".
+    if ($StderrText -match 'Connection refused|No route to host|Network is unreachable|Name or service not known|No such host') { return 'Unreachable' }
+    # "timeout" only as a word on its own, never as the "timeout=" URL option mentioned above.
+    # (PowerShell's -match ignores letter case, so this also matches "Timeout" and "TIMEOUT".)
+    if ($StderrText -match 'timed out|\btimeout\b(?!=)') { return 'Timeout' }
     if ($StderrText -match 'Invalid data found|moov atom not found|could not find codec') { return 'NoVideo' }
     return 'Unreachable'
 }
