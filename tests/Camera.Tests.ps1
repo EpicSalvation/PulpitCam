@@ -59,4 +59,9 @@ Describe 'ConvertTo-CameraReason' {
     It 'recognises a timeout' { ConvertTo-CameraReason -StderrText 'Connection timed out' | Should -Be 'Timeout' }
     It 'recognises unreadable data' { ConvertTo-CameraReason -StderrText 'Invalid data found when processing input' | Should -Be 'NoVideo' }
     It 'treats anything else as unreachable' { ConvertTo-CameraReason -StderrText 'Connection refused' | Should -Be 'Unreachable' }
+    It 'does not mistake the "timeout=" in a refused-connection message for a timeout' {
+        # Real ffmpeg text for a wrong IP or a camera with RTSP turned off.
+        ConvertTo-CameraReason -StderrText '[tcp @ 0x1] Connection to tcp://127.0.0.1:9?timeout=0 failed: Connection refused' | Should -Be 'Unreachable'
+    }
+    It 'still recognises a timeout spelled differently' { ConvertTo-CameraReason -StderrText 'rtsp://x: Operation Timeout' | Should -Be 'Timeout' }
 }
